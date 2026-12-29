@@ -121,11 +121,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Standard hosted macOS runners: macos-15 is arm64,
-          # macos-15-intel is x86_64.
-          - arch: aarch64
-            runner: macos-15
-            cpu_flag: -Dcpu=apple_m1
+          # GitHub-hosted macOS arm64 runners are capacity-constrained and can
+          # fail to start; keep the Intel build on the standard hosted runner.
           - arch: x86_64
             runner: macos-15-intel
             cpu_flag: -Dcpu=x86_64
