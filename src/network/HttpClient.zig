@@ -6005,11 +6005,15 @@ test "HttpClient: Transfer header layering" {
     try transfer.appendHeader("SEC-CH-UA", "\"Chromium\";v=\"140\"", .{ .source = .author });
     try testing.expectEqual("\"Lightpanda\";v=\"1\"", transfer.findRequestHeader("sec-ch-ua").?);
 
-    // an invalid User-Agent never enters the list
+    // a valid author User-Agent, including a Mozilla one, replaces the default
     try transfer.setHeader("user-agent", "Mozilla/5.0", .{ .source = .author });
-    try testing.expectEqual("Lightpanda/1.0", transfer.findRequestHeader("user-agent").?);
+    try testing.expectEqual("Mozilla/5.0", transfer.findRequestHeader("user-agent").?);
 
-    // a valid author User-Agent replaces the default
+    // a non-printable User-Agent never enters the list
+    try transfer.setHeader("User-Agent", "Bad\x01UA", .{ .source = .author });
+    try testing.expectEqual("Mozilla/5.0", transfer.findRequestHeader("user-agent").?);
+
+    // a later valid author User-Agent replaces the previous one
     try transfer.setHeader("User-Agent", "MyBot/2.0", .{ .source = .author });
     try testing.expectEqual("MyBot/2.0", transfer.findRequestHeader("user-agent").?);
 }

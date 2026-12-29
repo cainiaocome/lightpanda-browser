@@ -362,8 +362,8 @@ test "cdp.log: entries go to the sessions that enabled the domain" {
     try testing.expectEqual(0, (try sentEntries(&ctx, "SID-LOG")).len);
 }
 
-test "cdp.log: a refused override is reported to the session that sent it" {
-    testing.expectLog(&.{ .cdp, .cdp, .cdp });
+test "cdp.log: a warning is reported to the session that sent it" {
+    testing.expectLog(&.{.cdp});
     var ctx = try testing.context();
     defer ctx.deinit();
     const bc = try ctx.loadBrowserContext(.{ .id = "BID-LOG", .target_id = "FID-0000000LOG".*, .session_id = "SID-LOG" });
@@ -377,16 +377,14 @@ test "cdp.log: a refused override is reported to the session that sent it" {
     try ctx.expectSentResult(null, .{ .id = 4 });
     try ctx.processMessage(.{ .id = 5, .method = "Emulation.setTimezoneOverride", .params = .{ .timezoneId = "Asia/Tokyo" } });
     try ctx.expectSentResult(null, .{ .id = 5 });
-    try ctx.processMessage(.{ .id = 6, .method = "Network.setExtraHTTPHeaders", .params = .{ .headers = .{ .@"User-Agent" = "Mozilla/5.0", .@"X-Ok" = "1" } } });
+    try ctx.processMessage(.{ .id = 6, .method = "Network.setExtraHTTPHeaders", .params = .{ .headers = .{ .@"User-Agent" = "Bot/1.0\x01hidden", .@"X-Ok" = "1" } } });
     try ctx.expectSentResult(null, .{ .id = 6 });
 
     const entries = try sentEntries(&ctx, "SID-LOG");
-    try testing.expectEqual(4, entries.len);
+    try testing.expectEqual(2, entries.len);
     const texts = [_][]const u8{
-        "User agent override ignored: it must not contain Mozilla.",
-        "User agent override ignored: it must not contain Mozilla.",
         "Time zone override ignored: the browser was not started with --cdp-allow-timezone-override.",
-        "User-Agent header ignored: it must not contain Mozilla.",
+        "User-Agent header ignored: it contains non-printable characters.",
     };
     for (entries, texts) |entry, text| {
         try testing.expectEqualSlices(u8, "other", entry.get("source").?.string);
@@ -401,7 +399,6 @@ test "cdp.log: a refused override is reported to the session that sent it" {
 }
 
 test "cdp.log: an override that is applied, or a session without Log, gets no entry" {
-    testing.expectLog(&.{ .cdp, .cdp });
     var ctx = try testing.context();
     defer ctx.deinit();
     _ = try ctx.loadBrowserContext(.{ .id = "BID-LOG", .target_id = "FID-0000000LOG".*, .session_id = "SID-LOG" });
